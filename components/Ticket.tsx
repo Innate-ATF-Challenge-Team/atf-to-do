@@ -1,22 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect } from "react";
 import type { List } from "@/lib/db";
 import { inkFor, serialFor } from "@/lib/ticket";
-import { useListStats, type ListStats } from "./hooks";
+import type { ListStats } from "./hooks";
 import { PunchStrip } from "./PunchStrip";
 import { RollingNumber } from "./RollingNumber";
 import { Stamp } from "./Stamp";
 import styles from "./Ticket.module.css";
 
 /** One list on the overview, drawn as a raffle ticket with live counts. */
-export function Ticket({ list, onStats }: { list: List; onStats: (id: string, stats: ListStats) => void }) {
-  const stats = useListStats(list.id);
-  useEffect(() => {
-    if (stats) onStats(list.id, stats);
-  }, [stats, list.id, onStats]);
-
+export function Ticket({ list, stats }: { list: List; stats: ListStats | undefined }) {
   const total = stats ? stats.open + stats.done : 0;
   const finished = !!stats && total > 0 && stats.open === 0;
 

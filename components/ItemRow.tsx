@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { dueLabel, dueState } from "@/lib/dates";
 import { deleteItem, editItem, setItemDone, setItemDue, TEXT_MAX, type Item } from "@/lib/db";
 import { db } from "@/lib/firebase";
@@ -13,11 +13,18 @@ export function ItemRow({
   listId,
   item,
   onError,
+  highlighted = false,
 }: {
   listId: string;
   item: Item;
   onError: (message: string) => void;
+  /** The item the Draw picked: scrolled into view and flashed. */
+  highlighted?: boolean;
 }) {
+  const rowRef = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    if (highlighted) rowRef.current?.scrollIntoView({ block: "center", behavior: "smooth" });
+  }, [highlighted]);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(item.text);
   const [punching, setPunching] = useState(false);
@@ -68,7 +75,9 @@ export function ItemRow({
 
   return (
     <li
+      ref={rowRef}
       className={styles.row}
+      data-highlight={highlighted || undefined}
       data-done={item.done || undefined}
       style={{ viewTransitionName: `item-${item.id}` }}
     >

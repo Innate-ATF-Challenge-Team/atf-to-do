@@ -30,8 +30,19 @@ export const TEXT_MAX = 500;
 const DELETE_BATCH_SIZE = 100;
 
 export type List = { id: string; ownerId: string; name: string; createdAt: Timestamp | null; ink?: Ink };
-/** `due` is an optional calendar date, "YYYY-MM-DD". */
-export type Item = { id: string; text: string; done: boolean; createdAt: Timestamp | null; due?: string };
+/**
+ * `due` is an optional calendar date, "YYYY-MM-DD". `doneAt` is when it was
+ * punched. `archived` items were torn off: hidden from the list, kept as stubs.
+ */
+export type Item = {
+  id: string;
+  text: string;
+  done: boolean;
+  createdAt: Timestamp | null;
+  due?: string;
+  doneAt?: Timestamp | null;
+  archived?: boolean;
+};
 
 /** Trims and checks a list name or item text. Throws a user-facing message. */
 function clean(value: string, max: number, what: string): string {
@@ -109,11 +120,11 @@ export async function setItemDue(db: Firestore, listId: string, itemId: string, 
   await updateDoc(doc(db, "lists", listId, "items", itemId), { due: due || deleteField() });
 }
 
-/** Deletes the given (done) items in one go. */
-export async function clearItems(db: Firestore, listId: string, itemIds: string[]): Promise<void> {
+/** Tears off done items: they leave the list but stay in the stub box. */
+export async function tearOffItems(db: Firestore, listId: string, itemIds: string[]): Promise<void> {
   for (let i = 0; i < itemIds.length; i += DELETE_BATCH_SIZE) {
     const batch = writeBatch(db);
-    itemIds.slice(i, i + DELETE_BATCH_SIZE).forEach((id) => batch.delete(doc(db, "lists", listId, "items", id)));
+    itemIds.slice(i, i + DELETE_BATCH_SIZE).forEach((id) => batch.update(doc(db, "lists", listId, "items", id), { archived: true }));
     await batch.commit();
   }
 }
@@ -122,8 +133,13 @@ export async function editItem(db: Firestore, listId: string, itemId: string, te
   await updateDoc(doc(db, "lists", listId, "items", itemId), { text: clean(text, TEXT_MAX, "Item") });
 }
 
+/** Punches (done) or un-punches an item, recording when it was done. */
 export async function setItemDone(db: Firestore, listId: string, itemId: string, done: boolean): Promise<void> {
-  await updateDoc(doc(db, "lists", listId, "items", itemId), { done });
+  await updateDoc(doc(db, "lists", listId, "items", itemId), {
+    done,
+    doneAt: done ? serverTimestamp() : deleteField(),
+    ...(done ? {} : { archived: deleteField() }),
+  });
 }
 
 export async function deleteItem(db: Firestore, listId: string, itemId: string): Promise<void> {

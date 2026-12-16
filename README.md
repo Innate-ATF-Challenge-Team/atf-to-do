@@ -146,7 +146,7 @@ Every requirement in the brief, and how the app meets it. Click a section to exp
 | Done items look different | ~~Struck through~~, dimmed, and moved into a separate **Done** section below open items |
 | Delete an item | Delete button on each row |
 | Due dates *(extra)* | Optional calendar date per item. Overdue items are flagged in red on the item, on their list's ticket and in the overview total |
-| Filter and clear *(extra)* | **All / Open / Done** filter and a **Clear done** button that batch-deletes done items after a confirmation |
+| Filter and tear off *(extra)* | **All / Open / Done** filter and a **Tear off done** button: done items leave the list but their stubs stay in the stub box |
 | Open count per list | A live Firestore query on `done == false`; the number of results is shown on each list's ticket and updates in real time |
 
 ```
@@ -211,6 +211,8 @@ erDiagram
         string text "1-500 chars"
         boolean done
         string due "optional, YYYY-MM-DD"
+        timestamp doneAt "when it was punched"
+        boolean archived "torn off, kept as a stub"
         timestamp createdAt
     }
 ```
@@ -218,7 +220,7 @@ erDiagram
 ```text
 firestore
 └── lists/{listId}                  { ownerId, name, createdAt, ink? }
-    └── items/{itemId}              { text, done, createdAt, due? }
+    └── items/{itemId}              { text, done, createdAt, due?, doneAt?, archived? }
 ```
 
 ### What happens when someone tampers with a request
@@ -277,7 +279,7 @@ rules_version = '2';
 
 // Data model
 //   lists/{listId}                { ownerId, name, createdAt, ink? }
-//   lists/{listId}/items/{itemId} { text, done, createdAt, due? }
+//   lists/{listId}/items/{itemId} { text, done, createdAt, due?, doneAt?, archived? }
 //
 // Every list belongs to exactly one user (ownerId == their Firebase Auth uid).
 // Only that user can read or write the list and its items. Anything not
@@ -310,6 +312,22 @@ service cloud.firestore {
 
     function validText(t) {
       return t is string && t.trim().size() > 0 && t.size() <= 500;
+    }
+
+    // When an item is punched, doneAt records the moment. Open items never
+    // carry one, and a new doneAt must be the server's time, so it can't be
+    // backdated. (Items done before doneAt existed simply don't have one.)
+    function validDoneAt() {
+      let next = request.resource.data;
+      let changed = next.get('doneAt', null) != resource.data.get('doneAt', null);
+      return (next.done || !('doneAt' in next))
+        && (!changed || !('doneAt' in next) || next.doneAt == request.time);
+    }
+
+    // A torn-off item leaves its list but stays in the owner's stub box.
+    // Only done items can be torn off.
+    function validArchived(data) {
+      return !('archived' in data) || (data.archived is bool && (data.archived == false || data.done == true));
     }
 
     // Optional ticket colour, one of the app's five inks.
@@ -351,12 +369,15 @@ service cloud.firestore {
           && validDue(request.resource.data)
           && request.resource.data.createdAt == request.time;
 
-        // Edit text, toggle done, set or clear the due date. createdAt can never change.
+        // Edit text, punch / unpunch, set or clear the due date, tear off.
+        // createdAt can never change.
         allow update: if ownsList(listId)
-          && changesOnly(['text', 'done', 'due'])
+          && changesOnly(['text', 'done', 'due', 'doneAt', 'archived'])
           && validText(request.resource.data.text)
           && request.resource.data.done is bool
-          && validDue(request.resource.data);
+          && validDue(request.resource.data)
+          && validDoneAt()
+          && validArchived(request.resource.data);
       }
     }
   }
@@ -378,6 +399,7 @@ service cloud.firestore {
 - [x] Extra fields, missing fields and client-made `createdAt` timestamps are rejected
 - [x] Due dates must be `YYYY-MM-DD`; only the owner can set them or clear done items
 - [x] Ticket colour must be one of the five inks; only the owner can change it
+- [x] `doneAt` is server time only (no backdating) and only on done items; only done items can be torn off
 
 ---
 
@@ -499,6 +521,7 @@ atf-to-do/
 │   ├── login/page.tsx          # log in
 │   ├── signup/page.tsx         # sign up
 │   ├── list/page.tsx           # one list's items (?id=…)
+│   ├── stubs/page.tsx          # the stub box: everything you have done
 │   ├── page.tsx                # all lists + live open counts
 │   ├── layout.tsx              # wraps every page in the auth guard
 │   └── globals.css             # colour tokens (light + dark), fonts, shared controls
@@ -513,6 +536,7 @@ atf-to-do/
 │   ├── Stamp.tsx               # "All done" rubber stamp
 │   ├── DemoTicket.tsx          # looping punch demo on the log-in screen
 │   ├── ThemeSwitch.tsx         # Auto / Light / Dark
+│   ├── TheDraw.tsx             # raffle drum that picks your next task
 │   └── ConfirmDialog.tsx       # native <dialog> for deleting a list
 ├── lib/
 │   ├── firebase.ts             # init + emulator wiring
@@ -520,7 +544,9 @@ atf-to-do/
 │   ├── db.ts                   # every list & item read/write
 │   ├── ticket.ts               # ticket colours and numbers
 │   ├── dates.ts                # due-date labels and overdue logic (local calendar dates)
-│   └── theme.ts                # theme choice, applied before first paint
+│   ├── theme.ts                # theme choice, applied before first paint
+│   ├── draw.ts                 # weighted pick for the Draw
+│   └── stubs.ts                # stub box: grouping, punch card weeks, streak
 ├── public/fonts/               # Barlow + Barlow Condensed, self-hosted
 ├── scripts/seed.ts             # demo account for the emulators
 ├── tests/firestore.rules.test.ts
@@ -560,7 +586,7 @@ npx firebase login
 npm run deploy
 ```
 
-`firebase.json` serves the static export, deploys the rules and indexes together, and sets the emulator ports:
+`firebase.json` serves the static export (pages are never cached, so a deploy shows up on the next load; build files are cached forever because their names change every build), deploys the rules and indexes together, and sets the emulator ports:
 
 ```json
 {
@@ -568,7 +594,31 @@ npm run deploy
     "public": "out",
     "cleanUrls": true,
     "trailingSlash": false,
-    "ignore": ["firebase.json", "**/.*", "**/node_modules/**"]
+    "ignore": [
+      "firebase.json",
+      "**/.*",
+      "**/node_modules/**"
+    ],
+    "headers": [
+      {
+        "source": "**",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "no-cache"
+          }
+        ]
+      },
+      {
+        "source": "/_next/static/**",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=31536000, immutable"
+          }
+        ]
+      }
+    ]
   },
   "firestore": {
     "rules": "firestore.rules",
@@ -576,9 +626,16 @@ npm run deploy
   },
   "emulators": {
     "singleProjectMode": true,
-    "auth": { "port": 9099 },
-    "firestore": { "port": 8080 },
-    "ui": { "enabled": true, "port": 4000 }
+    "auth": {
+      "port": 9099
+    },
+    "firestore": {
+      "port": 8080
+    },
+    "ui": {
+      "enabled": true,
+      "port": 4000
+    }
   }
 }
 ```
@@ -621,13 +678,15 @@ Only attempted once every required feature worked. Tick them off as they land:
 
 - [x] 📅 Due dates on items, with overdue items highlighted (on the item, its ticket and the overview total)
 - [ ] ↕️ Reorder items by drag and drop
-- [x] 🔍 Filter by **All / Open / Done** and a **Clear done** button (with confirmation)
+- [x] 🔍 Filter by **All / Open / Done** and a **Tear off done** button (with confirmation)
 - [x] ✉️ Password reset by email (`sendPasswordResetEmail`), from **Forgot password?** on the log-in form
 - [ ] 🤝 Share a list with another user
 - [x] 🧪 Rules tests and type check on every push with GitHub Actions (`.github/workflows/rules-tests.yml`)
 - [x] ♿ Full keyboard use and screen-reader labels (press <kbd>N</kbd> to jump to the new list / new item field)
 - [x] 🌙 Dark mode: follows the device by default, with an **Auto / Light / Dark** switch that's remembered on that device
 - [x] 🎨 Pick a colour for each list's ticket; new lists rotate through the five colours
+- [x] 🎡 **The Draw:** can't decide what to do next? A raffle drum draws one open item from all your lists. Overdue and due-today items get three tickets in the drum, due-soon two. **Do this one** opens the list with the item highlighted
+- [x] 📦 **The stub box** (`/stubs`): every punched item keeps its stub, grouped by day, with a five-week punch card, this week's total and your streak
 - [x] 👁️ Show / hide password, live overview of open and overdue items across all lists
 
 ---

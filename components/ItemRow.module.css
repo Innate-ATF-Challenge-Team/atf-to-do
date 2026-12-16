@@ -185,3 +185,16 @@
   text-decoration-thickness: 2px;
   text-decoration-color: var(--ticket);
 }
+
+/* The item the Draw picked glows in its list's ink for a moment. */
+.row[data-highlight] {
+  animation: picked 2.4s var(--ease-out) 300ms;
+}
+
+@keyframes picked {
+  0%,
+  40% {
+    box-shadow: inset 0 0 0 3px var(--ticket);
+    background: color-mix(in srgb, var(--ticket) 18%, var(--surface));
+  }
+}

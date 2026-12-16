@@ -2,7 +2,7 @@ rules_version = '2';
 
 // Data model
 //   lists/{listId}                { ownerId, name, createdAt, ink? }
-//   lists/{listId}/items/{itemId} { text, done, createdAt, due? }
+//   lists/{listId}/items/{itemId} { text, done, createdAt, due?, doneAt?, archived? }
 //
 // Every list belongs to exactly one user (ownerId == their Firebase Auth uid).
 // Only that user can read or write the list and its items. Anything not
@@ -35,6 +35,22 @@ service cloud.firestore {
 
     function validText(t) {
       return t is string && t.trim().size() > 0 && t.size() <= 500;
+    }
+
+    // When an item is punched, doneAt records the moment. Open items never
+    // carry one, and a new doneAt must be the server's time, so it can't be
+    // backdated. (Items done before doneAt existed simply don't have one.)
+    function validDoneAt() {
+      let next = request.resource.data;
+      let changed = next.get('doneAt', null) != resource.data.get('doneAt', null);
+      return (next.done || !('doneAt' in next))
+        && (!changed || !('doneAt' in next) || next.doneAt == request.time);
+    }
+
+    // A torn-off item leaves its list but stays in the owner's stub box.
+    // Only done items can be torn off.
+    function validArchived(data) {
+      return !('archived' in data) || (data.archived is bool && (data.archived == false || data.done == true));
     }
 
     // Optional ticket colour, one of the app's five inks.
@@ -76,12 +92,15 @@ service cloud.firestore {
           && validDue(request.resource.data)
           && request.resource.data.createdAt == request.time;
 
-        // Edit text, toggle done, set or clear the due date. createdAt can never change.
+        // Edit text, punch / unpunch, set or clear the due date, tear off.
+        // createdAt can never change.
         allow update: if ownsList(listId)
-          && changesOnly(['text', 'done', 'due'])
+          && changesOnly(['text', 'done', 'due', 'doneAt', 'archived'])
           && validText(request.resource.data.text)
           && request.resource.data.done is bool
-          && validDue(request.resource.data);
+          && validDue(request.resource.data)
+          && validDoneAt()
+          && validArchived(request.resource.data);
       }
     }
   }

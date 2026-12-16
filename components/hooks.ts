@@ -42,32 +42,41 @@ export function useLists(uid: string): Live<List[]> {
 
 export type ListStats = { open: number; done: number; overdue: number };
 
-/** Live counts for one list's ticket on the overview. */
-export function useListStats(listId: string): ListStats | undefined {
-  const [stats, setStats] = useState<ListStats>();
-  useEffect(
-    () =>
+/** Counts for a list's ticket. Torn-off items no longer count towards it. */
+export function statsFor(items: Item[], today = todayISO()): ListStats {
+  let open = 0, done = 0, overdue = 0;
+  for (const item of items) {
+    if (item.archived) continue;
+    if (item.done) done++;
+    else {
+      open++;
+      if (item.due && item.due < today) overdue++;
+    }
+  }
+  return { open, done, overdue };
+}
+
+/**
+ * Every item of every list, live, keyed by list id. Drives the overview
+ * tickets, the Draw and the stub box. One listener per list; a list's entry
+ * is missing until its first snapshot arrives.
+ */
+export function useAllItems(lists: List[] | undefined): Record<string, Item[]> {
+  const [items, setItems] = useState<Record<string, Item[]>>({});
+  const ids = lists?.map((l) => l.id).join(",") ?? "";
+  useEffect(() => {
+    if (!ids) return;
+    const unsubscribes = ids.split(",").map((id) =>
       onSnapshot(
-        itemsQuery(db, listId),
-        (snap) => {
-          const today = todayISO();
-          let open = 0, done = 0, overdue = 0;
-          for (const d of snap.docs) {
-            const item = d.data() as Item;
-            if (item.done) done++;
-            else {
-              open++;
-              if (item.due && item.due < today) overdue++;
-            }
-          }
-          setStats({ open, done, overdue });
-        },
-        // Fails briefly when the list is deleted; the list itself disappears next.
+        itemsQuery(db, id),
+        (snap) => setItems((all) => ({ ...all, [id]: snap.docs.map((d) => ({ id: d.id, ...d.data() }) as Item) })),
+        // Fails briefly when a list is deleted; the list itself disappears next.
         () => {},
       ),
-    [listId],
-  );
-  return stats;
+    );
+    return () => unsubscribes.forEach((u) => u());
+  }, [ids]);
+  return items;
 }
 
 /** One list. `data` is null when it doesn't exist or isn't yours. */

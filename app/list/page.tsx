@@ -13,7 +13,7 @@ import { TopBar } from "@/components/TopBar";
 import { Stamp } from "@/components/Stamp";
 import { useFocusShortcut } from "@/components/useShortcut";
 import { dueLabel, todayISO } from "@/lib/dates";
-import { addItem, clearItems, deleteList, NAME_MAX, renameList, setListInk, TEXT_MAX, type List } from "@/lib/db";
+import { addItem, deleteList, tearOffItems, NAME_MAX, renameList, setListInk, TEXT_MAX, type List } from "@/lib/db";
 import { db } from "@/lib/firebase";
 import { INKS, inkFor, serialFor, type Ink } from "@/lib/ticket";
 import styles from "./page.module.css";
@@ -42,7 +42,9 @@ export default function ListPage() {
 }
 
 function ListFromUrl() {
-  const id = useSearchParams().get("id");
+  const params = useSearchParams();
+  const id = params.get("id");
+  const highlight = params.get("item") ?? undefined;
   const list = useList(id ?? "missing");
 
   if (id && deleting.has(id)) return <Loading />;
@@ -60,10 +62,10 @@ function ListFromUrl() {
     );
   }
   if (list.data === undefined) return <Loading />;
-  return <ListView list={list.data} />;
+  return <ListView list={list.data} highlight={highlight} />;
 }
 
-function ListView({ list }: { list: List }) {
+function ListView({ list, highlight }: { list: List; highlight?: string }) {
   const router = useRouter();
   const items = useItems(list.id);
   const [text, setText] = useState("");
@@ -73,12 +75,13 @@ function ListView({ list }: { list: List }) {
   const [error, setError] = useState<string | null>(null);
   const [due, setDue] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
-  const [clearing, setClearing] = useState(false);
+  const [tearing, setTearing] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   useFocusShortcut(input);
 
   const open = items.data?.filter((i) => !i.done) ?? [];
-  const used = items.data?.filter((i) => i.done) ?? [];
+  // Torn-off items live on in the stub box, not on the list.
+  const used = items.data?.filter((i) => i.done && !i.archived) ?? [];
   const total = open.length + used.length;
   const showOpen = filter !== "done";
   const showUsed = filter !== "open";
@@ -118,12 +121,12 @@ function ListView({ list }: { list: List }) {
     }
   }
 
-  async function clearDone() {
-    setClearing(false);
+  async function tearOff() {
+    setTearing(false);
     try {
-      await clearItems(db, list.id, used.map((i) => i.id));
+      await tearOffItems(db, list.id, used.map((i) => i.id));
     } catch (err) {
-      fail(err, "Couldn't clear the done items. Try again.");
+      fail(err, "Couldn't tear off the done items. Try again.");
     }
   }
 
@@ -265,9 +268,9 @@ function ListView({ list }: { list: List }) {
             ))}
           </div>
           {used.length > 0 && (
-            <button className="button ghost" onClick={() => setClearing(true)}>
-              <Icon name="sweep" size={18} />
-              Clear done
+            <button className="button ghost" onClick={() => setTearing(true)}>
+              <Icon name="tear" size={18} />
+              Tear off done
             </button>
           )}
         </div>
@@ -281,7 +284,7 @@ function ListView({ list }: { list: List }) {
             (open.length > 0 ? (
               <ul className={styles.items}>
                 {open.map((item) => (
-                  <ItemRow key={item.id} listId={list.id} item={item} onError={setError} />
+                  <ItemRow key={item.id} listId={list.id} item={item} onError={setError} highlighted={item.id === highlight} />
                 ))}
               </ul>
             ) : (
@@ -297,7 +300,7 @@ function ListView({ list }: { list: List }) {
               </h2>
               <ul className={styles.items}>
                 {used.map((item) => (
-                  <ItemRow key={item.id} listId={list.id} item={item} onError={setError} />
+                  <ItemRow key={item.id} listId={list.id} item={item} onError={setError} highlighted={item.id === highlight} />
                 ))}
               </ul>
             </section>
@@ -307,12 +310,13 @@ function ListView({ list }: { list: List }) {
       )}
 
       <ConfirmDialog
-        open={clearing}
-        title="Clear done items?"
-        body={`This deletes the ${used.length} done ${used.length === 1 ? "item" : "items"} in this list, on every device. It can't be undone.`}
-        confirmLabel="Clear done"
-        onConfirm={clearDone}
-        onCancel={() => setClearing(false)}
+        open={tearing}
+        title="Tear off done items?"
+        body={`The ${used.length} done ${used.length === 1 ? "item leaves" : "items leave"} this list and ${used.length === 1 ? "its stub goes" : "their stubs go"} into your stub box, so you can still look back on ${used.length === 1 ? "it" : "them"}.`}
+        confirmLabel="Tear off"
+        tone="calm"
+        onConfirm={tearOff}
+        onCancel={() => setTearing(false)}
       />
 
       <ConfirmDialog

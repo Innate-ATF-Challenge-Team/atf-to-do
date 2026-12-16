@@ -1,15 +1,18 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useUser } from "@/components/AuthProvider";
-import { useLists, type ListStats } from "@/components/hooks";
+import { statsFor, useAllItems, useLists } from "@/components/hooks";
 import { Icon } from "@/components/Icon";
 import { Loading } from "@/components/Loading";
 import { RollingNumber } from "@/components/RollingNumber";
+import { TheDraw } from "@/components/TheDraw";
 import { Ticket } from "@/components/Ticket";
 import { TopBar } from "@/components/TopBar";
 import { useFocusShortcut } from "@/components/useShortcut";
+import { todayISO } from "@/lib/dates";
 import { createList, NAME_MAX } from "@/lib/db";
+import type { Entry } from "@/lib/draw";
 import { db } from "@/lib/firebase";
 import { nextInk } from "@/lib/ticket";
 import styles from "./page.module.css";
@@ -27,17 +30,21 @@ export default function ListsPage() {
   const lists = useLists(user.uid);
   const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [stats, setStats] = useState<Record<string, ListStats>>({});
+  const items = useAllItems(lists.data);
   const input = useRef<HTMLInputElement>(null);
   useFocusShortcut(input);
 
-  const onStats = useCallback((id: string, s: ListStats) => setStats((all) => ({ ...all, [id]: s })), []);
-
-  // Totals only over lists that still exist.
-  const live = (lists.data ?? []).map((l) => stats[l.id]).filter(Boolean);
-  const open = live.reduce((n, s) => n + s.open, 0);
-  const overdue = live.reduce((n, s) => n + s.overdue, 0);
-  const allLoaded = !!lists.data && live.length === lists.data.length;
+  // Everything below only counts lists that still exist and have loaded.
+  const loaded = (lists.data ?? []).filter((l) => items[l.id]);
+  const allLoaded = !!lists.data && loaded.length === lists.data.length;
+  const stats = Object.fromEntries(loaded.map((l) => [l.id, statsFor(items[l.id])]));
+  const open = loaded.reduce((n, l) => n + stats[l.id].open, 0);
+  const overdue = loaded.reduce((n, l) => n + stats[l.id].overdue, 0);
+  const today = todayISO();
+  const punchedToday = loaded
+    .flatMap((l) => items[l.id])
+    .filter((i) => i.done && i.doneAt && todayISO(i.doneAt.toDate()) === today).length;
+  const drawable: Entry[] = loaded.flatMap((list) => items[list.id].filter((i) => !i.done).map((item) => ({ item, list })));
 
   async function add(e: React.FormEvent) {
     e.preventDefault();
@@ -76,9 +83,12 @@ export default function ListsPage() {
                 </>
               )}
               {open === 0 && " · all caught up"}
+              {punchedToday > 0 && ` · ${punchedToday} punched today`}
             </p>
           )}
         </section>
+
+        {allLoaded && lists.data!.length > 0 && <TheDraw entries={drawable} />}
 
         <form className={styles.newList} onSubmit={add}>
           <label htmlFor="new-list" className="visually-hidden">
@@ -121,7 +131,7 @@ export default function ListsPage() {
           <ul className={styles.grid}>
             {lists.data?.map((list) => (
               <li key={list.id}>
-                <Ticket list={list} onStats={onStats} />
+                <Ticket list={list} stats={stats[list.id]} />
               </li>
             ))}
           </ul>

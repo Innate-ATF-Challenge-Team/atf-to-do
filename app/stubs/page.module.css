@@ -1,0 +1,208 @@
+.main {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 1.5rem 1rem 4rem;
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  align-self: flex-start;
+  color: var(--ink-2);
+  font-weight: 600;
+  text-decoration: none;
+}
+.back:hover {
+  color: var(--ink);
+}
+
+.hero h1 {
+  margin: 0.3rem 0 0;
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: clamp(2.4rem, 7vw, 3.8rem);
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+.kicker {
+  margin: 0;
+  color: var(--ink-2);
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 1.25rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.big {
+  display: inline-block;
+  padding: 0 0.15em;
+  border-radius: 10px;
+  background: var(--lime);
+  color: var(--on-ink);
+}
+
+.summary {
+  margin: 0.6rem 0 0;
+  color: var(--ink-2);
+}
+.summary strong {
+  color: var(--ink);
+}
+
+/* The punch card: one hole per day, punched deeper the more you did. */
+.card {
+  align-self: flex-start;
+  padding: 1.25rem 1.25rem 1.4rem;
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.cardTitle {
+  margin: 0 0 1rem;
+  color: var(--ink-3);
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 0.875rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 0.55rem;
+  max-width: 420px;
+}
+
+.dayName {
+  color: var(--ink-3);
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 0.8125rem;
+  text-align: center;
+}
+
+.hole {
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 2px dashed var(--line-strong);
+  animation: punchIn 420ms var(--ease-out) both;
+  animation-delay: calc(var(--i) * 18ms);
+}
+.hole[data-level="1"],
+.hole[data-level="2"],
+.hole[data-level="3"] {
+  border: 0;
+  background: color-mix(in srgb, var(--tangerine) 45%, transparent);
+}
+.hole[data-level="2"] {
+  background: color-mix(in srgb, var(--tangerine) 75%, transparent);
+}
+.hole[data-level="3"] {
+  background: var(--tangerine);
+  box-shadow: inset 0 2px 3px rgb(21 23 28 / 0.3);
+}
+.hole[data-today] {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.hole[data-future] {
+  border-color: var(--line);
+  opacity: 0.5;
+}
+
+@keyframes punchIn {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+}
+
+.empty {
+  margin: 0;
+  color: var(--ink-2);
+}
+
+.dayTitle {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0 0.6rem;
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 1.35rem;
+  text-transform: uppercase;
+}
+.dayTitle span {
+  padding: 0 0.45rem;
+  border-radius: 999px;
+  background: var(--line);
+  color: var(--ink-2);
+  font-size: 0.9rem;
+}
+
+.stubs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Each stub is a small torn-off ticket in its list's ink. */
+.stub {
+  --ink: var(--tangerine);
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.15rem 0.75rem;
+  flex: 1 1 200px;
+  max-width: 100%;
+  padding: 0.6rem 0.9rem 0.65rem 1.1rem;
+  border-radius: 8px;
+  background: var(--ink);
+  color: var(--on-ink);
+  mask: radial-gradient(circle 6px at 0 50%, #0000 98%, #000) left / 51% 100% no-repeat,
+    radial-gradient(circle 6px at 100% 50%, #0000 98%, #000) right / 51% 100% no-repeat;
+  animation: punchIn 360ms var(--ease-out) both;
+}
+.stub[data-ink="cyan"] { --ink: var(--cyan); }
+.stub[data-ink="rose"] { --ink: var(--rose); }
+.stub[data-ink="lime"] { --ink: var(--lime); }
+.stub[data-ink="violet"] { --ink: var(--violet); }
+
+.stubText {
+  grid-column: 1 / -1;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.stubList {
+  overflow: hidden;
+  color: var(--on-ink-2);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-decoration: none;
+}
+.stubList:hover {
+  text-decoration: underline;
+}
+
+.stubTime {
+  color: var(--on-ink-2);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.more {
+  align-self: flex-start;
+}

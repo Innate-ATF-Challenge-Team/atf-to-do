@@ -11,6 +11,7 @@ export function ConfirmDialog({
   confirmLabel,
   onConfirm,
   onCancel,
+  tone = "danger",
 }: {
   open: boolean;
   title: string;
@@ -18,6 +19,8 @@ export function ConfirmDialog({
   confirmLabel: string;
   onConfirm: () => void;
   onCancel: () => void;
+  /** "calm" for confirmations that don't destroy anything. */
+  tone?: "danger" | "calm";
 }) {
   const ref = useRef<HTMLDialogElement>(null);
 
@@ -36,7 +39,7 @@ export function ConfirmDialog({
         <button className="button ghost" onClick={onCancel} autoFocus>
           Cancel
         </button>
-        <button className="button danger" onClick={onConfirm}>
+        <button className={tone === "danger" ? "button danger" : "button"} onClick={onConfirm}>
           {confirmLabel}
         </button>
       </div>

@@ -17,7 +17,7 @@ import {
   writeBatch,
   type Firestore,
 } from "firebase/firestore";
-import { addItem, clearItems, createList, deleteList, editItem, renameList, setItemDone, setItemDue, setListInk } from "../lib/db";
+import { addItem, createList, tearOffItems, deleteList, editItem, renameList, setItemDone, setItemDue, setListInk } from "../lib/db";
 
 let env: RulesTestEnvironment;
 
@@ -174,11 +174,11 @@ describe("due dates and clearing done items", () => {
     await assertFails(setItemDue(bob(), listId, itemId, "2026-12-31"));
   });
 
-  it("lets only the owner clear done items", async () => {
+  it("lets only the owner tear off done items", async () => {
     const { listId, itemId } = await aliceList();
     await setItemDone(alice(), listId, itemId, true);
-    await assertFails(clearItems(bob(), listId, [itemId]));
-    await assertSucceeds(clearItems(alice(), listId, [itemId]));
+    await assertFails(tearOffItems(bob(), listId, [itemId]));
+    await assertSucceeds(tearOffItems(alice(), listId, [itemId]));
   });
 });
 
@@ -189,5 +189,30 @@ describe("ticket colours", () => {
     await assertFails(updateDoc(doc(alice(), "lists", listId), { ink: "gold" }));
     await assertFails(setListInk(bob(), listId, "rose"));
     await assertFails(addDoc(collection(alice(), "lists"), { ownerId: "alice", name: "x", createdAt: serverTimestamp(), ink: "#ff0000" }));
+  });
+});
+
+describe("stubs: doneAt and tearing off", () => {
+  const item = (db: Firestore, listId: string, itemId: string) => doc(db, "lists", listId, "items", itemId);
+
+  it("records doneAt with server time when punched, and removes it when un-punched", async () => {
+    const { listId, itemId } = await aliceList();
+    await assertSucceeds(setItemDone(alice(), listId, itemId, true));
+    await assertSucceeds(editItem(alice(), listId, itemId, "Oat milk")); // keeps doneAt
+    await assertSucceeds(setItemDone(alice(), listId, itemId, false));
+  });
+
+  it("rejects a backdated or missing-done doneAt", async () => {
+    const { listId, itemId } = await aliceList();
+    await assertFails(updateDoc(item(alice(), listId, itemId), { done: true, doneAt: new Date(0) }));
+    await assertFails(updateDoc(item(alice(), listId, itemId), { doneAt: serverTimestamp() })); // still open
+  });
+
+  it("only lets done items be torn off", async () => {
+    const { listId, itemId } = await aliceList();
+    await assertFails(updateDoc(item(alice(), listId, itemId), { archived: true }));
+    await setItemDone(alice(), listId, itemId, true);
+    await assertSucceeds(updateDoc(item(alice(), listId, itemId), { archived: true }));
+    await assertFails(updateDoc(item(alice(), listId, itemId), { archived: "yes" }));
   });
 });

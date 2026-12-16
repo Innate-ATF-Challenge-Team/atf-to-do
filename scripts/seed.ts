@@ -3,7 +3,7 @@
 // replaces the demo user's lists each time.
 import { initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
-import { FieldValue, getFirestore } from "firebase-admin/firestore";
+import { FieldValue, Timestamp, getFirestore } from "firebase-admin/firestore";
 
 // Point the Admin SDK at the emulators before it connects. A "demo-" project
 // ID can never reach a real Firebase project.
@@ -62,8 +62,31 @@ async function main() {
   const INKS = ["tangerine", "cyan", "rose", "lime", "violet"];
   for (const [i, { name, items }] of LISTS.entries()) {
     const list = await db.collection("lists").add({ ownerId: user.uid, name, ink: INKS[i % INKS.length], createdAt: FieldValue.serverTimestamp() });
-    for (const [text, done, due] of items) {
-      await list.collection("items").add({ text, done, createdAt: FieldValue.serverTimestamp(), ...(due ? { due } : {}) });
+    for (const [n, [text, done, due]] of items.entries()) {
+      await list.collection("items").add({
+        text,
+        done,
+        createdAt: FieldValue.serverTimestamp(),
+        ...(due ? { due } : {}),
+        // Done items were punched over the last couple of days.
+        ...(done ? { doneAt: Timestamp.fromMillis(Date.now() - (n % 3) * 86_400_000 - n * 3_600_000) } : {}),
+      });
+    }
+    // A few weeks of torn-off history, so the stub box and punch card have something to show.
+    {
+      const past = ["Bin day", "Water the plants", "Pay rent", "Dentist call", "Return parcel", "Laundry", "Gym", "Reply to Ana", "Book haircut", "Fix bike light", "Meal prep", "Renew library books"];
+      for (let d = 1; d < 30; d++) {
+        if (d % LISTS.length !== i || (d * 7) % 9 === 0) continue; // spread over lists, a few rest days
+        for (let k = 0; k < 1 + ((d * 13) % 4); k++) {
+          await list.collection("items").add({
+            text: past[(d + k * 5) % past.length],
+            done: true,
+            archived: true,
+            createdAt: FieldValue.serverTimestamp(),
+            doneAt: Timestamp.fromMillis(Date.now() - d * 86_400_000 - k * 5_400_000),
+          });
+        }
+      }
     }
   }
 

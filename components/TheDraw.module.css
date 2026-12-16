@@ -1,0 +1,249 @@
+/* The trigger: a wide ticket-ish button on the overview. */
+.trigger {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  width: 100%;
+  max-width: 420px;
+  padding: 0.75rem 1.25rem 0.75rem 0.75rem;
+  border: 2px dashed var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 200ms, transform 200ms var(--ease-out);
+}
+.trigger:hover:not(:disabled) {
+  border-color: var(--tangerine);
+  transform: translateY(-2px);
+}
+.trigger:hover:not(:disabled) .triggerDrum {
+  transform: rotate(160deg);
+}
+.trigger:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.trigger strong {
+  display: block;
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 1.35rem;
+  line-height: 1.1;
+  text-transform: uppercase;
+}
+.trigger small {
+  color: var(--ink-2);
+  font-size: 0.9375rem;
+}
+
+.triggerDrum {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--tangerine);
+  color: var(--on-ink);
+  transition: transform 600ms var(--ease-out);
+}
+
+/* The dialog */
+.dialog {
+  width: min(460px, calc(100% - 2rem));
+  padding: 2rem 1.5rem 1.25rem;
+  border: 0;
+  border-radius: 20px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+  text-align: center;
+}
+.dialog[open] {
+  animation: rise 360ms var(--ease-out);
+}
+.dialog::backdrop {
+  background: rgb(14 17 23 / 0.55);
+  backdrop-filter: blur(4px);
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.97);
+  }
+}
+
+.close {
+  position: absolute;
+  top: 0.6rem;
+  right: 0.6rem;
+}
+
+.stage {
+  display: grid;
+  justify-items: center;
+  gap: 1.25rem;
+  min-height: 300px;
+}
+
+/* The drum: a glass wheel with little tickets tumbling inside. */
+.drum {
+  position: relative;
+  width: 180px;
+  height: 180px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, rgb(255 255 255 / 0.5), transparent 45%),
+    color-mix(in srgb, var(--cyan) 14%, var(--ground));
+  box-shadow: inset 0 0 0 6px var(--line-strong), inset 0 -10px 24px rgb(21 23 28 / 0.15), 0 14px 28px -14px rgb(21 23 28 / 0.4);
+  overflow: hidden;
+}
+
+.tumble {
+  position: absolute;
+  inset: 0;
+}
+
+.drum[data-spinning] .tumble {
+  animation: spin 700ms linear infinite;
+}
+
+.mini {
+  --ink: var(--tangerine);
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 34px;
+  height: 20px;
+  margin: -10px 0 0 -17px;
+  border-radius: 4px;
+  background: var(--ink);
+  /* Spread around the wheel, settled at the bottom when still. */
+  transform: rotate(calc(var(--i) * 40deg)) translateY(calc(30px + var(--i) * 5px)) rotate(calc(var(--i) * 67deg));
+  mask: radial-gradient(circle 4px at 0 50%, #0000 98%, #000) left / 51% 100% no-repeat,
+    radial-gradient(circle 4px at 100% 50%, #0000 98%, #000) right / 51% 100% no-repeat;
+}
+.mini[data-ink="cyan"] { --ink: var(--cyan); }
+.mini[data-ink="rose"] { --ink: var(--rose); }
+.mini[data-ink="lime"] { --ink: var(--lime); }
+.mini[data-ink="violet"] { --ink: var(--violet); }
+
+.drum:not([data-spinning]) .mini {
+  transition: transform 500ms var(--ease-out);
+}
+
+.hub {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 22px;
+  height: 22px;
+  margin: -11px;
+  border-radius: 50%;
+  background: var(--ink);
+  box-shadow: 0 0 0 5px var(--surface);
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* The drawn ticket pops up out of the drum. */
+.winner {
+  --ink: var(--tangerine);
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  width: 100%;
+  margin-top: -64px;
+  padding: 1rem 1.25rem 1.1rem;
+  border-radius: 12px;
+  background: var(--ink);
+  color: var(--on-ink);
+  text-align: left;
+  filter: drop-shadow(0 14px 20px rgb(21 23 28 / 0.3));
+  mask: radial-gradient(circle 10px at 0 50%, #0000 98%, #000) left / 51% 100% no-repeat,
+    radial-gradient(circle 10px at 100% 50%, #0000 98%, #000) right / 51% 100% no-repeat;
+  animation: pop 650ms var(--ease-out) both;
+}
+.winner[data-ink="cyan"] { --ink: var(--cyan); }
+.winner[data-ink="rose"] { --ink: var(--rose); }
+.winner[data-ink="lime"] { --ink: var(--lime); }
+.winner[data-ink="violet"] { --ink: var(--violet); }
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: translateY(70px) scale(0.4) rotate(-12deg);
+  }
+  70% {
+    transform: translateY(-6px) scale(1.02) rotate(1.5deg);
+  }
+}
+
+.winnerTop {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 2px dashed rgb(21 23 28 / 0.3);
+  color: var(--on-ink-2);
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 0.875rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.winnerTop span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.winnerText {
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 2rem;
+  line-height: 1;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+
+.winnerDue {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  align-self: flex-start;
+  padding: 0.15rem 0.6rem;
+  border-radius: 999px;
+  background: rgb(21 23 28 / 0.12);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.winnerDue[data-state="overdue"] {
+  background: var(--on-ink);
+  color: #fff;
+}
+
+.status {
+  margin: 0;
+  color: var(--ink-2);
+  font-weight: 500;
+}
+
+.actions {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-top: 1.25rem;
+}
+
+.fine {
+  margin: 1rem 0 0;
+  color: var(--ink-3);
+  font-size: 0.8125rem;
+}

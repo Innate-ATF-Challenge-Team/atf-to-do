@@ -18,6 +18,10 @@ export function TopBar() {
       </Link>
       <div className={styles.account}>
         <span className={styles.email}>{user.email}</span>
+        <Link href="/stubs" className="button ghost" aria-label="Stub box: what you've done">
+          <Icon name="box" size={18} />
+          <span className={styles.logoutText}>Stubs</span>
+        </Link>
         <ThemeSwitch />
         <button className="button ghost" onClick={() => signOut(auth)} aria-label="Log out">
           <Icon name="logout" size={18} />
