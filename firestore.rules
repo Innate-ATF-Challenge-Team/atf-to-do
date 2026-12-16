@@ -1,0 +1,78 @@
+rules_version = '2';
+
+// Data model
+//   lists/{listId}                { ownerId, name, createdAt }
+//   lists/{listId}/items/{itemId} { text, done, createdAt }
+//
+// Every list belongs to exactly one user (ownerId == their Firebase Auth uid).
+// Only that user can read or write the list and its items. Anything not
+// explicitly allowed below is denied.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    // True if the signed-in user owns lists/{listId}. Denies if the list
+    // doesn't exist (get() returns null, so .data fails).
+    function ownsList(listId) {
+      return isOwner(get(/databases/$(database)/documents/lists/$(listId)).data.ownerId);
+    }
+
+    // The document being written has exactly these fields: no more, no fewer.
+    function hasExactly(fields) {
+      return request.resource.data.keys().hasAll(fields)
+        && request.resource.data.keys().hasOnly(fields);
+    }
+
+    // Only these fields differ from the stored document.
+    function changesOnly(fields) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(fields);
+    }
+
+    function validName(n) {
+      return n is string && n.trim().size() > 0 && n.size() <= 100;
+    }
+
+    function validText(t) {
+      return t is string && t.trim().size() > 0 && t.size() <= 500;
+    }
+
+    match /lists/{listId} {
+      // Covers get() and queries. A query must filter on ownerId == your uid,
+      // otherwise it could return someone else's list and is rejected.
+      allow read, delete: if isOwner(resource.data.ownerId);
+
+      allow create: if isOwner(request.resource.data.ownerId)
+        && hasExactly(['ownerId', 'name', 'createdAt'])
+        && validName(request.resource.data.name)
+        && request.resource.data.createdAt == request.time;
+
+      // Rename only. The owner and creation time can never change.
+      allow update: if isOwner(resource.data.ownerId)
+        && changesOnly(['name'])
+        && validName(request.resource.data.name);
+
+      match /items/{itemId} {
+        allow read, delete: if ownsList(listId);
+
+        allow create: if ownsList(listId)
+          && hasExactly(['text', 'done', 'createdAt'])
+          && validText(request.resource.data.text)
+          && request.resource.data.done is bool
+          && request.resource.data.createdAt == request.time;
+
+        // Edit text and/or toggle done. createdAt can never change.
+        allow update: if ownsList(listId)
+          && changesOnly(['text', 'done'])
+          && validText(request.resource.data.text)
+          && request.resource.data.done is bool;
+      }
+    }
+  }
+}
