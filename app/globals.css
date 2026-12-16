@@ -1,0 +1,262 @@
+@font-face {
+  font-family: "Barlow";
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/barlow-400-latin.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Barlow";
+  font-weight: 500;
+  font-display: swap;
+  src: url("/fonts/barlow-500-latin.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Barlow";
+  font-weight: 600;
+  font-display: swap;
+  src: url("/fonts/barlow-600-latin.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Barlow Condensed";
+  font-weight: 600;
+  font-display: swap;
+  src: url("/fonts/barlow-condensed-600-latin.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Barlow Condensed";
+  font-weight: 800;
+  font-display: swap;
+  src: url("/fonts/barlow-condensed-800-latin.woff2") format("woff2");
+}
+
+:root {
+  color-scheme: light;
+  --ground: #e9edf3;
+  --surface: #ffffff;
+  --ink: #15171c;
+  --ink-2: #4b5262;
+  --ink-3: #5f6676;
+  --line: #d3d9e2;
+  --line-strong: #b7bfcc;
+  --shadow: 0 1px 1px rgb(21 23 28 / 0.06), 0 8px 24px -8px rgb(21 23 28 / 0.18);
+  --danger: #c4302b;
+  --danger-ground: #fdecea;
+
+  /* Ticket inks. Dark ink text sits on every one at >= 6:1. */
+  --tangerine: #ff8a3d;
+  --cyan: #3cc8e6;
+  --rose: #ff7aa6;
+  --lime: #b6e03a;
+  --violet: #b09cff;
+  --on-ink: #15171c;
+  --on-ink-2: rgb(21 23 28 / 0.72);
+
+  --display: "Barlow Condensed", "Arial Narrow", sans-serif;
+  --body: "Barlow", system-ui, sans-serif;
+  --radius: 14px;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Dark follows the device by default; the theme switch can pin either one
+   (data-theme on <html>, set before first paint by the script in layout.tsx). */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --ground: #0e1117;
+    --surface: #171b23;
+    --ink: #eef1f6;
+    --ink-2: #b2b9c6;
+    --ink-3: #8c94a3;
+    --line: #272d38;
+    --line-strong: #3a4250;
+    --shadow: 0 1px 1px rgb(0 0 0 / 0.3), 0 10px 30px -10px rgb(0 0 0 / 0.7);
+    --danger: #ff7b72;
+    --danger-ground: #3a1715;
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ground: #0e1117;
+  --surface: #171b23;
+  --ink: #eef1f6;
+  --ink-2: #b2b9c6;
+  --ink-3: #8c94a3;
+  --line: #272d38;
+  --line-strong: #3a4250;
+  --shadow: 0 1px 1px rgb(0 0 0 / 0.3), 0 10px 30px -10px rgb(0 0 0 / 0.7);
+  --danger: #ff7b72;
+  --danger-ground: #3a1715;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  background: var(--ground);
+  color: var(--ink);
+  font-family: var(--body);
+  font-size: 1.0625rem;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  caret-color: var(--tangerine);
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--display);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+  margin: 0;
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+a {
+  color: inherit;
+  text-underline-offset: 0.2em;
+}
+
+::selection {
+  background: var(--tangerine);
+  color: var(--on-ink);
+}
+
+:focus-visible {
+  outline: 3px solid var(--cyan);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Shared controls */
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4em;
+  min-height: 44px;
+  padding: 0 1.1rem;
+  white-space: nowrap;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--ground);
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 160ms var(--ease-out), background 160ms;
+}
+.button:hover {
+  transform: translateY(-1px);
+}
+.button:active {
+  transform: translateY(1px);
+}
+.button:disabled {
+  background: var(--line);
+  color: var(--ink-3);
+  cursor: default;
+  transform: none;
+}
+.button.ghost {
+  background: transparent;
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1.5px var(--line-strong);
+}
+.button.danger {
+  background: var(--danger);
+  color: #fff;
+}
+
+.icon-button {
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-3);
+  cursor: pointer;
+  transition: background 160ms, color 160ms;
+}
+.icon-button:hover {
+  background: var(--line);
+  color: var(--ink);
+}
+.icon-button.danger:hover {
+  background: var(--danger-ground);
+  color: var(--danger);
+}
+
+.field {
+  width: 100%;
+  min-height: 48px;
+  padding: 0 1rem;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 12px;
+  background: var(--surface);
+  transition: border-color 160ms, box-shadow 160ms;
+}
+.field::placeholder {
+  color: var(--ink-3);
+}
+.field:focus {
+  outline: none;
+  border-color: var(--ink);
+  box-shadow: 0 0 0 4px rgb(60 200 230 / 0.35);
+}
+
+.alert {
+  margin: 0;
+  padding: 0.7rem 1rem;
+  border-radius: 12px;
+  background: var(--danger-ground);
+  color: var(--danger);
+  font-weight: 500;
+}
+
+/* View transitions animate items moving between open and used. */
+::view-transition-group(*) {
+  animation-duration: 420ms;
+  animation-timing-function: var(--ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    transition-duration: 1ms !important;
+  }
+  ::view-transition-group(*) {
+    animation: none !important;
+  }
+}

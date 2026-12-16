@@ -1,0 +1,358 @@
+.main {
+  --ticket: var(--tangerine);
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 1.5rem 1rem 4rem;
+}
+.main[data-ink="cyan"] { --ticket: var(--cyan); }
+.main[data-ink="rose"] { --ticket: var(--rose); }
+.main[data-ink="lime"] { --ticket: var(--lime); }
+.main[data-ink="violet"] { --ticket: var(--violet); }
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  align-self: flex-start;
+  color: var(--ink-2);
+  font-weight: 600;
+  text-decoration: none;
+}
+.back:hover {
+  color: var(--ink);
+}
+
+/* The list's own ticket, the same one from the overview, now full width. */
+.ticket {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  color: var(--on-ink);
+  filter: drop-shadow(0 14px 24px rgb(21 23 28 / 0.18));
+}
+
+.ticketBody,
+.ticketStub {
+  background: var(--ticket);
+}
+
+.ticketBody {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-width: 0;
+  padding: 1.25rem 1.5rem 1.1rem;
+  border-radius: var(--radius) 0 0 var(--radius);
+  mask: radial-gradient(circle 12px at 100% 0, #0000 98%, #000) top / 100% 51% no-repeat,
+    radial-gradient(circle 12px at 100% 100%, #0000 98%, #000) bottom / 100% 51% no-repeat;
+}
+
+.ticketStub {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 120px;
+  padding: 1rem;
+  border-left: 2px dashed rgb(21 23 28 / 0.35);
+  border-radius: 0 var(--radius) var(--radius) 0;
+  mask: radial-gradient(circle 12px at 0 0, #0000 98%, #000) top / 100% 51% no-repeat,
+    radial-gradient(circle 12px at 0 100%, #0000 98%, #000) bottom / 100% 51% no-repeat;
+}
+
+.serial,
+.countLabel {
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 0.875rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--on-ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.title {
+  font-size: clamp(2.25rem, 7vw, 3.5rem);
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+
+.count {
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 4.5rem;
+  line-height: 1;
+}
+
+.listActions {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+
+.ticketButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 36px;
+  padding: 0 0.8rem;
+  border: 0;
+  border-radius: 999px;
+  background: rgb(21 23 28 / 0.1);
+  color: var(--on-ink);
+  font-weight: 600;
+  font-size: 0.9375rem;
+  cursor: pointer;
+  transition: background 160ms;
+}
+.ticketButton:hover {
+  background: rgb(21 23 28 / 0.2);
+}
+.ticketButton:focus-visible {
+  outline-color: var(--on-ink);
+}
+
+.renameForm {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.renameInput {
+  flex: 1 1 220px;
+  min-height: 52px;
+  padding: 0 0.75rem;
+  border: 2px solid var(--on-ink);
+  border-radius: 10px;
+  background: rgb(255 255 255 / 0.55);
+  color: var(--on-ink);
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 1.75rem;
+  text-transform: uppercase;
+}
+.renameInput:focus {
+  outline: none;
+  background: rgb(255 255 255 / 0.8);
+}
+
+.addItem {
+  display: flex;
+  gap: 0.6rem;
+}
+.addItem .field {
+  flex: 1;
+}
+.addItem .field:focus {
+  border-color: var(--ticket);
+}
+
+.items {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-radius: var(--radius);
+  overflow: hidden;
+  box-shadow: var(--shadow);
+}
+
+.allDone {
+  margin: 0;
+  padding: 1.5rem;
+  border: 2px dashed var(--line-strong);
+  border-radius: var(--radius);
+  color: var(--ink-2);
+  text-align: center;
+}
+
+.used {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
+.used h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 1.5rem;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+
+.used h2 span {
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  background: var(--ticket);
+  color: var(--on-ink);
+  font-size: 1rem;
+}
+
+.used .items {
+  box-shadow: none;
+  border: 1px dashed var(--line-strong);
+}
+
+.missing {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 3rem 0;
+}
+.missing h1 {
+  font-size: 2.5rem;
+  text-transform: uppercase;
+}
+.missing p {
+  margin: 0 0 0.5rem;
+  color: var(--ink-2);
+}
+
+@media (max-width: 480px) {
+  .ticketStub {
+    min-width: 92px;
+  }
+  .count {
+    font-size: 3.5rem;
+  }
+}
+
+.ticketBody {
+  position: relative;
+}
+
+.dueField {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 48px;
+  padding: 0 0.9rem;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink-3);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.dueField[data-set] {
+  border-color: var(--ticket);
+  background: color-mix(in srgb, var(--ticket) 22%, var(--surface));
+  color: var(--ink);
+}
+.dueField:focus-within {
+  border-color: var(--ink);
+  box-shadow: 0 0 0 4px rgb(60 200 230 / 0.35);
+}
+/* The real date input covers the label so a tap opens the native picker. */
+.dueField input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.dueField input::-webkit-calendar-picker-indicator {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.filters {
+  display: inline-flex;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--line);
+}
+
+.filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 36px;
+  padding: 0 0.9rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-2);
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 200ms var(--ease-out), color 200ms;
+}
+.filter span {
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-3);
+}
+.filter[aria-pressed="true"] {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 1px 2px rgb(21 23 28 / 0.12), 0 4px 10px -4px rgb(21 23 28 / 0.2);
+}
+.filter[aria-pressed="true"] span {
+  color: var(--ink);
+}
+
+@media (max-width: 560px) {
+  .addItem {
+    flex-wrap: wrap;
+  }
+  .addItem :global(.field) {
+    flex-basis: 100%;
+  }
+  .dueField,
+  .addItem :global(.button) {
+    flex: 1;
+  }
+}
+
+.swatches {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 0.4rem;
+  padding: 0 0.5rem;
+  min-height: 36px;
+  border-radius: 999px;
+  background: rgb(21 23 28 / 0.1);
+}
+
+.swatch {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 2px solid rgb(21 23 28 / 0.55);
+  border-radius: 50%;
+  cursor: pointer;
+  transition: transform 200ms var(--ease-out);
+}
+.swatch:hover {
+  transform: scale(1.15);
+}
+.swatch[aria-pressed="true"] {
+  box-shadow: 0 0 0 2px var(--ticket), 0 0 0 4px var(--on-ink);
+}
+.swatch[data-swatch="tangerine"] { background: var(--tangerine); }
+.swatch[data-swatch="cyan"] { background: var(--cyan); }
+.swatch[data-swatch="rose"] { background: var(--rose); }
+.swatch[data-swatch="lime"] { background: var(--lime); }
+.swatch[data-swatch="violet"] { background: var(--violet); }
+
+/* The ticket's colour eases into the new ink when it changes. */
+.ticketBody,
+.ticketStub {
+  transition: background 400ms var(--ease-out);
+}

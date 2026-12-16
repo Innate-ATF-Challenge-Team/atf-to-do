@@ -1,0 +1,31 @@
+.mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 1.5rem;
+  line-height: 1;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.stub {
+  padding: 0.3rem 0.75rem 0.25rem;
+  border-radius: 5px;
+  background: var(--tangerine);
+  color: var(--on-ink);
+  letter-spacing: 0.04em;
+  mask:
+    radial-gradient(circle 5px at 0 50%, #0000 98%, #000) left / 51% 100% no-repeat,
+    radial-gradient(circle 5px at 100% 50%, #0000 98%, #000) right / 51% 100% no-repeat;
+}
+
+.name {
+  letter-spacing: 0.02em;
+}
+
+.inverse .stub {
+  background: var(--on-ink);
+  color: var(--tangerine);
+}

@@ -1,0 +1,32 @@
+.stamp {
+  position: absolute;
+  right: 0.9rem;
+  top: 0.9rem;
+  padding: 0.2rem 0.6rem 0.1rem;
+  border: 3px solid currentColor;
+  border-radius: 6px;
+  color: rgb(21 23 28 / 0.78);
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 1.35rem;
+  letter-spacing: 0.08em;
+  line-height: 1;
+  text-transform: uppercase;
+  transform: rotate(-12deg);
+  pointer-events: none;
+  /* Worn ink: the stamp is a little patchy, like the real thing. */
+  mask: radial-gradient(circle at 30% 40%, #000 55%, #000a 70%, #000 85%);
+  animation: slam 520ms var(--ease-out) both;
+}
+
+@keyframes slam {
+  from {
+    opacity: 0;
+    transform: rotate(-24deg) scale(2.2);
+  }
+  70% {
+    opacity: 1;
+    transform: rotate(-12deg) scale(0.94);
+  }
+}
+

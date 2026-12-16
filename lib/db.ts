@@ -8,8 +8,8 @@ import {
   addDoc,
   collection,
   deleteDoc,
+  deleteField,
   doc,
-  getCountFromServer,
   getDocs,
   orderBy,
   query,
@@ -19,6 +19,7 @@ import {
   writeBatch,
 } from "firebase/firestore";
 import type { Firestore, Timestamp } from "firebase/firestore";
+import type { Ink } from "./ticket";
 
 export const NAME_MAX = 100;
 export const TEXT_MAX = 500;
@@ -28,8 +29,9 @@ export const TEXT_MAX = 500;
 // batch, so keep batches small.
 const DELETE_BATCH_SIZE = 100;
 
-export type List = { id: string; ownerId: string; name: string; createdAt: Timestamp | null };
-export type Item = { id: string; text: string; done: boolean; createdAt: Timestamp | null };
+export type List = { id: string; ownerId: string; name: string; createdAt: Timestamp | null; ink?: Ink };
+/** `due` is an optional calendar date, "YYYY-MM-DD". */
+export type Item = { id: string; text: string; done: boolean; createdAt: Timestamp | null; due?: string };
 
 /** Trims and checks a list name or item text. Throws a user-facing message. */
 function clean(value: string, max: number, what: string): string {
@@ -49,13 +51,18 @@ export function listsQuery(db: Firestore, uid: string) {
   return query(listsCol(db), where("ownerId", "==", uid), orderBy("createdAt"));
 }
 
-export async function createList(db: Firestore, uid: string, name: string): Promise<string> {
+export async function createList(db: Firestore, uid: string, name: string, ink?: Ink): Promise<string> {
   const ref = await addDoc(listsCol(db), {
     ownerId: uid,
     name: clean(name, NAME_MAX, "List name"),
     createdAt: serverTimestamp(),
+    ...(ink ? { ink } : {}),
   });
   return ref.id;
+}
+
+export async function setListInk(db: Firestore, listId: string, ink: Ink): Promise<void> {
+  await updateDoc(doc(db, "lists", listId), { ink });
 }
 
 export async function renameList(db: Firestore, listId: string, name: string): Promise<void> {
@@ -80,12 +87,6 @@ export async function deleteList(db: Firestore, listId: string): Promise<void> {
   } while (refs.length > 0);
 }
 
-/** Number of items not yet done, counted on the server. */
-export async function countOpenItems(db: Firestore, listId: string): Promise<number> {
-  const snap = await getCountFromServer(query(itemsCol(db, listId), where("done", "==", false)));
-  return snap.data().count;
-}
-
 // ---------- Items ----------
 
 /** A list's items, oldest first. Pass the results through sortItems for display. */
@@ -93,13 +94,28 @@ export function itemsQuery(db: Firestore, listId: string) {
   return query(itemsCol(db, listId), orderBy("createdAt"));
 }
 
-export async function addItem(db: Firestore, listId: string, text: string): Promise<string> {
+export async function addItem(db: Firestore, listId: string, text: string, due?: string): Promise<string> {
   const ref = await addDoc(itemsCol(db, listId), {
     text: clean(text, TEXT_MAX, "Item"),
     done: false,
     createdAt: serverTimestamp(),
+    ...(due ? { due } : {}),
   });
   return ref.id;
+}
+
+/** Sets the due date ("YYYY-MM-DD"), or removes it when `due` is empty. */
+export async function setItemDue(db: Firestore, listId: string, itemId: string, due: string): Promise<void> {
+  await updateDoc(doc(db, "lists", listId, "items", itemId), { due: due || deleteField() });
+}
+
+/** Deletes the given (done) items in one go. */
+export async function clearItems(db: Firestore, listId: string, itemIds: string[]): Promise<void> {
+  for (let i = 0; i < itemIds.length; i += DELETE_BATCH_SIZE) {
+    const batch = writeBatch(db);
+    itemIds.slice(i, i + DELETE_BATCH_SIZE).forEach((id) => batch.delete(doc(db, "lists", listId, "items", id)));
+    await batch.commit();
+  }
 }
 
 export async function editItem(db: Firestore, listId: string, itemId: string, text: string): Promise<void> {

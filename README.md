@@ -52,8 +52,8 @@ It has **no custom backend**. The browser talks directly to **Firebase Auth** an
 
 | | |
 |---|---|
-| 🌐 **Live app** | **https://YOUR-PROJECT.web.app** |
-| 📦 **Repository** | **https://github.com/YOUR-ORG/atf-to-do** |
+| 🌐 **Live app** | **https://atf-to-do.web.app** |
+| 📦 **Repository** | **https://github.com/Innate-ATF-Challenge-Team/atf-to-do** |
 | 📧 **Test email** | `demo@example.com` |
 | 🔒 **Test password** | *Shared with the judges separately* |
 
@@ -84,7 +84,7 @@ journey
 2. Click **Sign up** and enter an email and password.
 3. Click **New list** and give it a name.
 4. Type an item and press <kbd>Enter</kbd>.
-5. Click the checkbox. The item is **struck through**, moves to the bottom, and the **open count** goes down.
+5. Click the circle next to an item. It gets **punched**, the item is **struck through** and drops into **Done**, and the list's **open count** rolls down.
 6. Open the app on another device. The change is already there.
 
 </details>
@@ -107,6 +107,7 @@ Every requirement in the brief, and how the app meets it. Click a section to exp
 | Session persists across refreshes | Firebase Auth's `browserLocalPersistence` keeps the user signed in until they log out or the session is revoked |
 | Signed-out visitors can't reach list data | An `<AuthGuard>` redirects to `/login` before rendering, and **Security Rules reject every read without a valid user**, even if the guard were bypassed |
 | Clear errors | Firebase error codes are mapped to plain messages (below). Empty fields are caught before any request is made |
+| Forgot password *(extra)* | `sendPasswordResetEmail`. The message is the same whether or not the account exists, so it can't be used to find out who has one |
 
 | Situation | Firebase code | What the user sees |
 |---|---|---|
@@ -127,7 +128,7 @@ Every requirement in the brief, and how the app meets it. Click a section to exp
 |---|---|
 | Create a list with a name | Adds a `lists/{listId}` document with `ownerId = uid` |
 | Rename a list | Updates `name`. The rules allow changing **only** `name` |
-| Delete with confirmation | A confirm dialog, then a **batched write** deletes the list's items and the list together |
+| Delete with confirmation | A confirm dialog, then **batched writes** delete the list's items and finally the list itself |
 | See all of your lists, and only yours | The query is `where("ownerId", "==", uid)`, and the rules reject any query that isn't limited to your own lists |
 
 </details>
@@ -142,9 +143,11 @@ Every requirement in the brief, and how the app meets it. Click a section to exp
 | Add an item | Adds a `lists/{listId}/items/{itemId}` document |
 | Edit an item's text | Inline edit. <kbd>Enter</kbd> saves, <kbd>Esc</kbd> cancels |
 | Mark done / not done | Toggles the `done` boolean |
-| Done items look different | ~~Struck through~~, dimmed, and sorted below open items |
+| Done items look different | ~~Struck through~~, dimmed, and moved into a separate **Done** section below open items |
 | Delete an item | Delete button on each row |
-| Open count per list | A Firestore `count()` query on `done == false`, shown as a badge on each list |
+| Due dates *(extra)* | Optional calendar date per item. Overdue items are flagged in red on the item, on their list's ticket and in the overview total |
+| Filter and clear *(extra)* | **All / Open / Done** filter and a **Clear done** button that batch-deletes done items after a confirmation |
+| Open count per list | A live Firestore query on `done == false`; the number of results is shown on each list's ticket and updates in real time |
 
 ```
 🛒 Groceries                              2 open
@@ -200,20 +203,22 @@ erDiagram
         string id PK
         string ownerId FK "= auth uid"
         string name "1-100 chars"
+        string ink "optional ticket colour"
         timestamp createdAt
     }
     ITEM {
         string id PK
         string text "1-500 chars"
         boolean done
+        string due "optional, YYYY-MM-DD"
         timestamp createdAt
     }
 ```
 
 ```text
 firestore
-└── lists/{listId}                  { ownerId, name, createdAt }
-    └── items/{itemId}              { text, done, createdAt }
+└── lists/{listId}                  { ownerId, name, createdAt, ink? }
+    └── items/{itemId}              { text, done, createdAt, due? }
 ```
 
 ### What happens when someone tampers with a request
@@ -240,7 +245,7 @@ sequenceDiagram
 | Layer | Choice | Why |
 |---|---|---|
 | Frontend | **Next.js** (App Router, `output: "export"`), TypeScript | Static files only, so it runs on free Firebase Hosting with no server |
-| Styling | CSS Modules / Tailwind, mobile-first | Works on phone and desktop |
+| Styling | **CSS Modules**, mobile-first, light and dark mode | Built into Next.js, no extra dependency |
 | Auth | **Firebase Authentication** (email + password) | Passwords are hashed and stored by Google, never by us |
 | Database | **Cloud Firestore** | Server-side storage, real-time sync, per-document access rules |
 | Access control | **Firestore Security Rules** | Ownership is enforced server-side on every read and write |
@@ -269,45 +274,91 @@ sequenceDiagram
 
 ```js
 rules_version = '2';
+
+// Data model
+//   lists/{listId}                { ownerId, name, createdAt, ink? }
+//   lists/{listId}/items/{itemId} { text, done, createdAt, due? }
+//
+// Every list belongs to exactly one user (ownerId == their Firebase Auth uid).
+// Only that user can read or write the list and its items. Anything not
+// explicitly allowed below is denied.
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    function signedIn()      { return request.auth != null; }
-    function isOwner(uid)    { return signedIn() && request.auth.uid == uid; }
-    function ownsList(id)    {
-      return isOwner(get(/databases/$(database)/documents/lists/$(id)).data.ownerId);
+    function signedIn() {
+      return request.auth != null;
     }
-    function validName(n)    { return n is string && n.size() > 0 && n.size() <= 100; }
-    function validText(t)    { return t is string && t.size() > 0 && t.size() <= 500; }
+
+    function isOwner(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    // True if the signed-in user owns lists/{listId}. Denies if the list
+    // doesn't exist (get() returns null, so .data fails).
+    function ownsList(listId) {
+      return isOwner(get(/databases/$(database)/documents/lists/$(listId)).data.ownerId);
+    }
+
+    // Only these fields differ from the stored document.
+    function changesOnly(fields) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(fields);
+    }
+
+    function validName(n) {
+      return n is string && n.trim().size() > 0 && n.size() <= 100;
+    }
+
+    function validText(t) {
+      return t is string && t.trim().size() > 0 && t.size() <= 500;
+    }
+
+    // Optional ticket colour, one of the app's five inks.
+    function validInk(data) {
+      return !('ink' in data) || data.ink in ['tangerine', 'cyan', 'rose', 'lime', 'violet'];
+    }
+
+    // Optional due date, stored as a calendar date "YYYY-MM-DD" (no time zone).
+    function validDue(data) {
+      return !('due' in data) || (data.due is string && data.due.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'));
+    }
 
     match /lists/{listId} {
+      // Covers get() and queries. A query must filter on ownerId == your uid,
+      // otherwise it could return someone else's list and is rejected.
       allow read, delete: if isOwner(resource.data.ownerId);
 
       allow create: if isOwner(request.resource.data.ownerId)
-        && request.resource.data.keys().hasOnly(['ownerId', 'name', 'createdAt'])
-        && validName(request.resource.data.name);
+        && request.resource.data.keys().hasAll(['ownerId', 'name', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['ownerId', 'name', 'createdAt', 'ink'])
+        && validName(request.resource.data.name)
+        && validInk(request.resource.data)
+        && request.resource.data.createdAt == request.time;
 
-      // Only the name can change, never the owner.
+      // Rename or recolour. The owner and creation time can never change.
       allow update: if isOwner(resource.data.ownerId)
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name'])
-        && validName(request.resource.data.name);
+        && changesOnly(['name', 'ink'])
+        && validName(request.resource.data.name)
+        && validInk(request.resource.data);
 
       match /items/{itemId} {
         allow read, delete: if ownsList(listId);
 
         allow create: if ownsList(listId)
-          && request.resource.data.keys().hasOnly(['text', 'done', 'createdAt'])
+          && request.resource.data.keys().hasAll(['text', 'done', 'createdAt'])
+          && request.resource.data.keys().hasOnly(['text', 'done', 'createdAt', 'due'])
           && validText(request.resource.data.text)
-          && request.resource.data.done is bool;
+          && request.resource.data.done is bool
+          && validDue(request.resource.data)
+          && request.resource.data.createdAt == request.time;
 
+        // Edit text, toggle done, set or clear the due date. createdAt can never change.
         allow update: if ownsList(listId)
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text', 'done'])
+          && changesOnly(['text', 'done', 'due'])
           && validText(request.resource.data.text)
-          && request.resource.data.done is bool;
+          && request.resource.data.done is bool
+          && validDue(request.resource.data);
       }
     }
-
-    // Anything not matched above is denied by default.
   }
 }
 ```
@@ -316,12 +367,17 @@ service cloud.firestore {
 
 **What the tests prove** (`tests/firestore.rules.test.ts`, run against the emulator):
 
-- [ ] A signed-out visitor can't read or write any list or item
-- [ ] User A can create, read, rename and delete their own lists
-- [ ] User B can't read, rename or delete User A's list, even with its exact ID
-- [ ] User B can't read, add, edit or delete items in User A's list
-- [ ] Nobody can create a list with someone else's `ownerId`, or change `ownerId` afterwards
-- [ ] Empty or oversized names and item text are rejected
+- [x] A signed-out visitor can't read or write any list or item
+- [x] User A can create, read, rename and delete their own lists, and add, edit, tick and delete items
+- [x] Deleting a list with hundreds of items removes every item (tested with 230)
+- [x] Even User A can't query all lists without filtering to their own
+- [x] User B can't read, rename or delete User A's list, even with its exact ID
+- [x] User B can't read, add, edit or delete items in User A's list
+- [x] Nobody can create a list with someone else's `ownerId`, or change `ownerId` or `createdAt` afterwards
+- [x] Empty, blank (spaces only) or oversized names and item text are rejected, and `done` must be a boolean
+- [x] Extra fields, missing fields and client-made `createdAt` timestamps are rejected
+- [x] Due dates must be `YYYY-MM-DD`; only the owner can set them or clear done items
+- [x] Ticket colour must be one of the five inks; only the owner can change it
 
 ---
 
@@ -347,7 +403,7 @@ service cloud.firestore {
 <summary><b>2 · Clone & install</b></summary>
 
 ```bash
-git clone https://github.com/YOUR-ORG/atf-to-do.git
+git clone https://github.com/Innate-ATF-Challenge-Team/atf-to-do.git
 ```
 
 ```bash
@@ -363,7 +419,9 @@ cd atf-to-do && npm install
 cp .env.example .env.local
 ```
 
-For local development the defaults in `.env.example` already point at the emulators, so you don't need to change anything.
+For local development the defaults in `.env.example` already point at the emulators, so you don't need to change anything. `npm run dev` reads `.env.local`.
+
+`npm run build` (and so `npm run deploy`) also reads `.env.production.local`, which holds the real project's web config with `NEXT_PUBLIC_USE_EMULATORS=false`. Both files are git-ignored.
 
 | Variable | Purpose | Secret? |
 |---|---|---|
@@ -387,7 +445,7 @@ In one terminal:
 npm run emulators
 ```
 
-In a second terminal, seed the demo account (a list with done and open items), then start the app:
+In a second terminal, seed the demo account (`demo@example.com` / `demo-password`, emulators only) with three lists of done and open items, then start the app:
 
 ```bash
 npm run seed
@@ -424,10 +482,11 @@ This starts a Firestore emulator, loads `firestore.rules`, and runs the cross-us
 |---|---|
 | `npm run dev` | Next.js dev server on `:3000` |
 | `npm run emulators` | Auth + Firestore emulators with the Emulator UI |
-| `npm run seed` | Creates the demo user, a list and sample items in the emulators |
-| `npm run test:rules` | Security rules tests against the emulator |
+| `npm run seed` | Creates the demo user, three lists and sample items in the emulators (safe to rerun) |
+| `npm run test:rules` | Security rules tests against the emulator (stop `npm run emulators` first: both use port 8080) |
 | `npm run build` | Static export to `out/` |
-| `npm run deploy` | Builds, then deploys Hosting and Firestore rules |
+| `npm run deploy` | Builds, then deploys Hosting plus Firestore rules and indexes |
+| `npm run typecheck` | TypeScript check with no output |
 
 </details>
 
@@ -440,22 +499,36 @@ atf-to-do/
 │   ├── login/page.tsx          # log in
 │   ├── signup/page.tsx         # sign up
 │   ├── list/page.tsx           # one list's items (?id=…)
-│   ├── page.tsx                # all lists + open counts
-│   └── layout.tsx
+│   ├── page.tsx                # all lists + live open counts
+│   ├── layout.tsx              # wraps every page in the auth guard
+│   └── globals.css             # colour tokens (light + dark), fonts, shared controls
 ├── components/
-│   ├── AuthGuard.tsx           # redirects signed-out visitors to /login
-│   ├── ListCard.tsx
-│   ├── ItemRow.tsx
-│   └── ConfirmDialog.tsx
+│   ├── AuthProvider.tsx        # AuthGuard: sends signed-out visitors to /login
+│   ├── AuthForm.tsx            # shared log in / sign up form
+│   ├── hooks.ts                # live Firestore subscriptions (lists, items, open counts)
+│   ├── Ticket.tsx              # a list drawn as a raffle ticket
+│   ├── ItemRow.tsx             # punch to tick, inline edit, delete
+│   ├── RollingNumber.tsx       # counter whose digits roll when they change
+│   ├── PunchStrip.tsx          # progress as a row of punch holes
+│   ├── Stamp.tsx               # "All done" rubber stamp
+│   ├── DemoTicket.tsx          # looping punch demo on the log-in screen
+│   ├── ThemeSwitch.tsx         # Auto / Light / Dark
+│   └── ConfirmDialog.tsx       # native <dialog> for deleting a list
 ├── lib/
 │   ├── firebase.ts             # init + emulator wiring
 │   ├── auth-errors.ts          # Firebase codes → friendly messages
-│   └── db.ts                   # list & item reads/writes
+│   ├── db.ts                   # every list & item read/write
+│   ├── ticket.ts               # ticket colours and numbers
+│   ├── dates.ts                # due-date labels and overdue logic (local calendar dates)
+│   └── theme.ts                # theme choice, applied before first paint
+├── public/fonts/               # Barlow + Barlow Condensed, self-hosted
 ├── scripts/seed.ts             # demo account for the emulators
 ├── tests/firestore.rules.test.ts
+├── .github/workflows/rules-tests.yml
 ├── firestore.rules
-├── firestore.indexes.json
-├── firebase.json
+├── firestore.indexes.json      # lists by ownerId + createdAt
+├── firebase.json               # hosting, rules, emulator ports
+├── .firebaserc                 # default project: atf-to-do
 ├── next.config.ts              # output: "export"
 └── .env.example
 ```
@@ -467,14 +540,15 @@ atf-to-do/
 ## 🚢 Deploy
 
 <details>
-<summary><b>One-time setup in the Firebase console</b></summary>
+<summary><b>One-time setup (already done for <code>atf-to-do</code>)</b></summary>
 
 <br/>
 
 1. Create a Firebase project (the free **Spark** plan is enough).
 2. **Authentication → Sign-in method** → enable **Email/Password**.
-3. **Firestore Database** → create a database in production mode.
-4. **Project settings → Your apps** → add a **Web app**, and copy its config into `.env.local` with `NEXT_PUBLIC_USE_EMULATORS=false`.
+3. **Firestore Database** → create a database (this project uses `eur3`, Europe).
+4. **Project settings → Your apps** → add a **Web app**, and copy its config into `.env.production.local` with `NEXT_PUBLIC_USE_EMULATORS=false`.
+5. Put the project ID in `.firebaserc` (`npx firebase use --add`).
 
 </details>
 
@@ -483,30 +557,35 @@ npx firebase login
 ```
 
 ```bash
-npx firebase use --add
-```
-
-```bash
 npm run deploy
 ```
 
-`firebase.json` serves the static export and deploys the rules together:
+`firebase.json` serves the static export, deploys the rules and indexes together, and sets the emulator ports:
 
 ```json
 {
   "hosting": {
     "public": "out",
     "cleanUrls": true,
+    "trailingSlash": false,
     "ignore": ["firebase.json", "**/.*", "**/node_modules/**"]
   },
   "firestore": {
     "rules": "firestore.rules",
     "indexes": "firestore.indexes.json"
+  },
+  "emulators": {
+    "singleProjectMode": true,
+    "auth": { "port": 9099 },
+    "firestore": { "port": 8080 },
+    "ui": { "enabled": true, "port": 4000 }
   }
 }
 ```
 
-The app is live at `https://YOUR-PROJECT.web.app`. Firebase Hosting serves HTTPS only, and `*.web.app` / `*.firebaseapp.com` are already authorized domains for Auth.
+The app is live at `https://atf-to-do.web.app`. Firebase Hosting serves HTTPS only, and `*.web.app` / `*.firebaseapp.com` are already authorized domains for Auth.
+
+The seed script only touches the emulators. For the judges' test account on the live app, sign up as `demo@example.com` on the live URL and create a list with a few done and open items.
 
 ---
 
@@ -528,6 +607,10 @@ The app is live at `https://YOUR-PROJECT.web.app`. Firebase Hosting serves HTTPS
 - Mobile-first layout that works on a **phone screen** and a **desktop browser**
 - A first-time user can **sign up → create a list → tick off an item** without instructions
 - Clear empty states ("No lists yet. Create your first one"), inline errors, and a confirmation before deleting a list
+- **Raffle-ticket design:** every list is a ticket in its own colour (you can change it), with a ticket number, a row of punch holes showing progress, and its open count on the tear-off stub. Finished lists get an **All done** stamp
+- **Log-in screen:** a looping demo of items being punched off, with tickets fanned behind the form
+- **Motion worth watching:** ticking an item punches a hole and drops the paper chad, the row glides into **Done** (View Transitions), and the open count rolls like a ticket counter. Changes from another device animate the same way. Everything is turned down when the system asks for reduced motion
+- Light and dark mode follow the device setting by default, and anyone can pin Light or Dark from the switch in the top bar; fully usable by keyboard, with labelled controls for screen readers
 - Changes appear instantly, because Firestore updates the UI locally and then syncs
 
 ---
@@ -536,14 +619,16 @@ The app is live at `https://YOUR-PROJECT.web.app`. Firebase Hosting serves HTTPS
 
 Only attempted once every required feature worked. Tick them off as they land:
 
-- [ ] 📅 Due dates on items, with overdue items highlighted
+- [x] 📅 Due dates on items, with overdue items highlighted (on the item, its ticket and the overview total)
 - [ ] ↕️ Reorder items by drag and drop
-- [ ] 🔍 Filter by **All / Open / Done** and a **Clear completed** button
-- [ ] ✉️ Password reset by email (`sendPasswordResetEmail`) or Google sign-in. Both are built into Firebase Auth
+- [x] 🔍 Filter by **All / Open / Done** and a **Clear done** button (with confirmation)
+- [x] ✉️ Password reset by email (`sendPasswordResetEmail`), from **Forgot password?** on the log-in form
 - [ ] 🤝 Share a list with another user
-- [ ] 🧪 Rules tests on every push with GitHub Actions
-- [ ] ♿ Full keyboard use and screen-reader labels
-- [ ] 🌙 Dark mode
+- [x] 🧪 Rules tests and type check on every push with GitHub Actions (`.github/workflows/rules-tests.yml`)
+- [x] ♿ Full keyboard use and screen-reader labels (press <kbd>N</kbd> to jump to the new list / new item field)
+- [x] 🌙 Dark mode: follows the device by default, with an **Auto / Light / Dark** switch that's remembered on that device
+- [x] 🎨 Pick a colour for each list's ticket; new lists rotate through the five colours
+- [x] 👁️ Show / hide password, live overview of open and overdue items across all lists
 
 ---
 
@@ -554,9 +639,9 @@ Only attempted once every required feature worked. Tick them off as they land:
 
 | Issue | Impact | Mitigation |
 |---|---|---|
-| Deleting a list deletes its items from the client | Firestore doesn't delete subcollections automatically | Items and list go in one batched write (chunked for lists over ~450 items) |
+| Deleting a list deletes its items from the client | Firestore doesn't delete subcollections automatically | Items are deleted in batches of 100 and the list goes in the last batch, so a failure part-way never leaves items behind a deleted list (tested with 230 items) |
 | Redirect for signed-out users happens in the browser | A brief loading state before the redirect to `/login` | No data is exposed: the rules return nothing without a signed-in user |
-| Open counts use `count()` queries | One extra small read per list on the overview page | Fine at this scale. An `openCount` field could replace it later |
+| Open counts use a live query per list | The overview reads each list's open items to count them | Fine at this scale. An `openCount` field could replace it later |
 | *Add any bugs found during testing here* | | |
 
 ---

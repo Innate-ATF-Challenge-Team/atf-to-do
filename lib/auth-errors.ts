@@ -5,6 +5,10 @@ const MESSAGES: Record<string, string> = {
   // Returned for both an unknown email and a wrong password, so we can't
   // (and shouldn't) say which one it was.
   "auth/invalid-credential": "Incorrect email or password.",
+  // Older codes for the same case, still returned when email-enumeration
+  // protection is off (as in the local emulator).
+  "auth/wrong-password": "Incorrect email or password.",
+  "auth/user-not-found": "Incorrect email or password.",
   "auth/weak-password": "Password must be at least 6 characters.",
   "auth/invalid-email": "Enter a valid email address.",
   "auth/missing-password": "Email and password are required.",

@@ -1,0 +1,27 @@
+.number {
+  display: inline-block;
+  font-variant-numeric: tabular-nums;
+}
+
+.digits {
+  display: inline-flex;
+}
+
+.column {
+  display: inline-block;
+  height: 1.1em;
+  overflow: hidden;
+  line-height: 1.1;
+  /* Soft fade at the edges so rolling digits slide out of view. */
+  mask: linear-gradient(#0000, #000 6%, #000 94%, #0000);
+}
+
+.strip {
+  display: flex;
+  flex-direction: column;
+  transition: transform 650ms var(--ease-out);
+}
+
+.strip > span {
+  height: 1.1em;
+}
