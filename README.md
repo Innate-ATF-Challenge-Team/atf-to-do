@@ -27,6 +27,12 @@
 
 ---
 
+## 🎬 Demo video
+
+[▶️ Watch the demo (docs/demo.mp4)](docs/demo.mp4)
+
+---
+
 ## 🧭 What this is
 
 A **multi-user to-do list web app**, taken from an empty repo to a public HTTPS URL.
@@ -467,7 +473,7 @@ In one terminal:
 npm run emulators
 ```
 
-In a second terminal, seed the demo account (`demo@example.com` / `demo-password`, emulators only) with three lists of done and open items, then start the app:
+In a second terminal, seed the demo account (`demo@example.com` / `demo-password`, emulators only) with four lists of done and open items, plus a month of done history for the stub box, then start the app:
 
 ```bash
 npm run seed
@@ -700,8 +706,8 @@ Only attempted once every required feature worked. Tick them off as they land:
 |---|---|---|
 | Deleting a list deletes its items from the client | Firestore doesn't delete subcollections automatically | Items are deleted in batches of 100 and the list goes in the last batch, so a failure part-way never leaves items behind a deleted list (tested with 230 items) |
 | Redirect for signed-out users happens in the browser | A brief loading state before the redirect to `/login` | No data is exposed: the rules return nothing without a signed-in user |
-| Open counts use a live query per list | The overview reads each list's open items to count them | Fine at this scale. An `openCount` field could replace it later |
-| *Add any bugs found during testing here* | | |
+| The overview listens to every item of every list | Open counts, the Draw and the stub box all read every item, including torn-off ones, so reads grow with history | Fine at this scale. A stored count, or paging old stubs, could replace it later |
+| Items finished before the stub box existed have no "done at" time | They show under **Earlier** in the stub box and are not on the punch card | None needed; every item punched since records its time |
 
 ---
 
@@ -711,7 +717,7 @@ Only attempted once every required feature worked. Tick them off as they land:
 - [ ] 📁 **Repository link**, shared with the judges if private
 - [ ] 📖 **README** covering what was built, the stack and hosting, how to run it locally, and known issues
 - [ ] 👤 **Test account** with at least one list and a mix of done and open items
-- [ ] 🎬 *(Optional)* **Demo video** of 3 minutes or less
+- [x] 🎬 *(Optional)* **Demo video** of 3 minutes or less: [docs/demo.mp4](docs/demo.mp4)
 
 ---
 
