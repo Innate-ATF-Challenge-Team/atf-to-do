@@ -29,7 +29,7 @@
 
 ## 🎬 Demo video
 
-[▶️ Watch the demo (docs/demo.mp4)](docs/demo.mp4)
+https://github.com/user-attachments/assets/f6767a5e-43d1-44a2-af5f-bcc6215f9db7
 
 ---
 
